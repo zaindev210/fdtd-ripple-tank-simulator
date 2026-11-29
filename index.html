@@ -400,6 +400,21 @@
           <input id="sliderSourceSpeed" type="range" min="0" max="24.0" step="0.5" value="10.0" class="w-full" />
         </div>
 
+        <!-- Slit Spacing / Width Controls (Contextual Slider + Buttons for Double-Slit & Single-Slit) -->
+        <div id="slitGeometryControl" class="hidden space-y-2 pt-2 border-t border-obsidian-800">
+          <div class="flex items-center justify-between text-xs">
+            <label id="labelSlitTitle" for="sliderSlitParam" class="text-sky-300 font-medium">
+              Slit Spacing (<span class="font-mono">d</span>)
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button id="btnSlitDec" type="button" title="Decrease Slit Spacing / Width" class="w-6 h-6 rounded bg-obsidian-800 hover:bg-obsidian-700 active:bg-obsidian-600 border border-obsidian-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center transition">−</button>
+              <span id="valSlitParam" class="font-mono text-sky-300 font-semibold min-w-[68px] text-center">9.0 cm</span>
+              <button id="btnSlitInc" type="button" title="Increase Slit Spacing / Width" class="w-6 h-6 rounded bg-obsidian-800 hover:bg-obsidian-700 active:bg-obsidian-600 border border-obsidian-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center transition">+</button>
+            </div>
+          </div>
+          <input id="sliderSlitParam" type="range" min="16" max="120" step="2" value="36" class="w-full" />
+        </div>
+
         <!-- Plane Wave Generator Toggle -->
         <div class="flex items-center justify-between pt-1 border-t border-obsidian-800">
           <span class="text-xs font-medium text-slate-300">Left Plane-Wave Emitter</span>
@@ -1121,11 +1136,31 @@
       draggedSource: null,
       draggingProbe: false,
       activePreset: 'twoSource',
+      slitSepCells: 36,       // Double-slit center-to-center spacing d (36 cells = 9.0 cm)
+      singleSlitHalfCells: 8, // Single-slit half-width (total aperture a = 16 cells = 4.0 cm)
 
       // FPS tracking
       frameCount: 0,
       lastFpsTime: performance.now(),
       currentFps: 60,
+
+      rebuildSlitBarrier() {
+        WaveSolver.clearWalls();
+        const barrierX = 130;
+        const midY = NY / 2;
+
+        if (this.activePreset === 'doubleSlit') {
+          const slitSep = this.slitSepCells;
+          const slitHalfWidth = 5;
+          WaveSolver.drawBarrierLine(barrierX, 4, barrierX, midY - slitSep / 2 - slitHalfWidth, 2.5);
+          WaveSolver.drawBarrierLine(barrierX, midY - slitSep / 2 + slitHalfWidth, barrierX, midY + slitSep / 2 - slitHalfWidth, 2.5);
+          WaveSolver.drawBarrierLine(barrierX, midY + slitSep / 2 + slitHalfWidth, barrierX, NY - 5, 2.5);
+        } else if (this.activePreset === 'singleSlit') {
+          const slitHalfWidth = this.singleSlitHalfCells;
+          WaveSolver.drawBarrierLine(barrierX, 4, barrierX, midY - slitHalfWidth, 2.5);
+          WaveSolver.drawBarrierLine(barrierX, midY + slitHalfWidth, barrierX, NY - 5, 2.5);
+        }
+      },
 
       presets: {
         twoSource: {
@@ -1150,7 +1185,7 @@
         },
         doubleSlit: {
           title: 'Double-Slit Diffraction',
-          desc: 'Incident plane waves strike a barrier pierced by two narrow apertures. Each slit acts as a secondary Huygens point source, producing Young’s interference fringes.',
+          desc: 'Incident plane waves strike a barrier pierced by two narrow apertures. Use the − / + buttons or slider to adjust Slit Spacing (d) and observe fringe spacing Δy = λL/d compress or expand.',
           setup() {
             WaveSolver.clearWaves();
             WaveSolver.clearWalls();
@@ -1162,14 +1197,8 @@
             WaveSolver.phaseOffsetDeg = 0;
             WaveSolver.damping = 0.001;
 
-            const barrierX = 130;
-            const slitSep = 36;
-            const slitHalfWidth = 5;
-            const midY = NY / 2;
-
-            WaveSolver.drawBarrierLine(barrierX, 4, barrierX, midY - slitSep / 2 - slitHalfWidth, 2.5);
-            WaveSolver.drawBarrierLine(barrierX, midY - slitSep / 2 + slitHalfWidth, barrierX, midY + slitSep / 2 - slitHalfWidth, 2.5);
-            WaveSolver.drawBarrierLine(barrierX, midY + slitSep / 2 + slitHalfWidth, barrierX, NY - 5, 2.5);
+            LabApp.slitSepCells = 36;
+            LabApp.rebuildSlitBarrier();
 
             WaveSolver.probe.gx = 285;
             WaveSolver.probe.gy = 128;
@@ -1177,7 +1206,7 @@
         },
         singleSlit: {
           title: 'Single-Slit Diffraction',
-          desc: 'Planar wavefronts pass through a single narrow opening comparable to the wavelength λ, curving outward into semicircular waves in accordance with Huygens’ Principle.',
+          desc: 'Planar wavefronts pass through a single narrow opening. Use the − / + buttons or slider to adjust Slit Width (a) and compare strong Huygens diffraction (a ≈ λ) against geometric propagation (a ≫ λ).',
           setup() {
             WaveSolver.clearWaves();
             WaveSolver.clearWalls();
@@ -1189,12 +1218,8 @@
             WaveSolver.phaseOffsetDeg = 0;
             WaveSolver.damping = 0.001;
 
-            const barrierX = 130;
-            const midY = NY / 2;
-            const slitHalfWidth = 8;
-
-            WaveSolver.drawBarrierLine(barrierX, 4, barrierX, midY - slitHalfWidth, 2.5);
-            WaveSolver.drawBarrierLine(barrierX, midY + slitHalfWidth, barrierX, NY - 5, 2.5);
+            LabApp.singleSlitHalfCells = 8;
+            LabApp.rebuildSlitBarrier();
 
             WaveSolver.probe.gx = 270;
             WaveSolver.probe.gy = 128;
@@ -1310,6 +1335,29 @@
         const isDoppler = key === 'doppler';
         document.getElementById('dopplerHud').classList.toggle('hidden', !isDoppler);
         document.getElementById('dopplerSpeedControl').classList.toggle('hidden', !isDoppler);
+
+        // Toggle Slit Geometry controls visibility & configure range
+        const isSlitPreset = key === 'doubleSlit' || key === 'singleSlit';
+        const slitBox = document.getElementById('slitGeometryControl');
+        slitBox.classList.toggle('hidden', !isSlitPreset);
+
+        if (key === 'doubleSlit') {
+          const slider = document.getElementById('sliderSlitParam');
+          document.getElementById('labelSlitTitle').innerHTML = 'Slit Spacing (<span class="font-mono">d</span>)';
+          slider.min = 16;
+          slider.max = 120;
+          slider.step = 2;
+          slider.value = this.slitSepCells;
+          document.getElementById('valSlitParam').textContent = `${(this.slitSepCells * DX).toFixed(1)} cm`;
+        } else if (key === 'singleSlit') {
+          const slider = document.getElementById('sliderSlitParam');
+          document.getElementById('labelSlitTitle').innerHTML = 'Slit Width (<span class="font-mono">a</span>)';
+          slider.min = 3;
+          slider.max = 36;
+          slider.step = 1;
+          slider.value = this.singleSlitHalfCells;
+          document.getElementById('valSlitParam').textContent = `${(this.singleSlitHalfCells * 2 * DX).toFixed(1)} cm`;
+        }
 
         this.syncControlsFromSolver();
         this.renderSourceList();
@@ -1543,11 +1591,14 @@
         // Context-aware PECTAA syllabus metric readout
         const metricLabel = document.getElementById('telPresetMetricLabel');
         if (this.activePreset === 'doubleSlit') {
-          // Double-slit geometry: slit separation d = 36 cells * 0.25 cm = 9.0 cm, screen distance L = (probe.gx - 130) * 0.25 cm
-          const dCm = 36 * DX;
+          const dCm = this.slitSepCells * DX;
           const lCm = Math.max(1.0, Math.abs(WaveSolver.probe.gx - 130) * DX);
           const fringeSpacing = (lambda * lCm) / dCm;
           metricLabel.innerHTML = `Fringe Spacing: <strong class="text-amber-300">Δy = λL/d = ${fringeSpacing.toFixed(2)} cm</strong>`;
+        } else if (this.activePreset === 'singleSlit') {
+          const aCm = this.singleSlitHalfCells * 2 * DX;
+          const ratio = aCm / lambda;
+          metricLabel.innerHTML = `Diffraction Ratio: <strong class="text-sky-300">a / λ = ${ratio.toFixed(2)}</strong>`;
         } else if (this.activePreset === 'doppler' && WaveSolver.sources.length > 0) {
           const src = WaveSolver.sources[0];
           const vs = src.speedCmPerSec;
@@ -1668,17 +1719,50 @@
           }
         });
 
+        // Slit Geometry − / + Buttons & Range Slider
+        const updateSlitParam = (rawVal) => {
+          const slider = document.getElementById('sliderSlitParam');
+          const min = parseInt(slider.min, 10);
+          const max = parseInt(slider.max, 10);
+          const clamped = Math.max(min, Math.min(max, rawVal));
+          slider.value = clamped;
+
+          if (this.activePreset === 'doubleSlit') {
+            this.slitSepCells = clamped;
+            document.getElementById('valSlitParam').textContent = `${(clamped * DX).toFixed(1)} cm`;
+          } else if (this.activePreset === 'singleSlit') {
+            this.singleSlitHalfCells = clamped;
+            document.getElementById('valSlitParam').textContent = `${(clamped * 2 * DX).toFixed(1)} cm`;
+          }
+          this.rebuildSlitBarrier();
+          this.updateTelemetry();
+        };
+
+        document.getElementById('sliderSlitParam').addEventListener('input', e => {
+          updateSlitParam(parseInt(e.target.value, 10));
+        });
+
+        document.getElementById('btnSlitDec').addEventListener('click', () => {
+          const step = this.activePreset === 'doubleSlit' ? 4 : 2;
+          const curr = parseInt(document.getElementById('sliderSlitParam').value, 10);
+          updateSlitParam(curr - step);
+        });
+
+        document.getElementById('btnSlitInc').addEventListener('click', () => {
+          const step = this.activePreset === 'doubleSlit' ? 4 : 2;
+          const curr = parseInt(document.getElementById('sliderSlitParam').value, 10);
+          updateSlitParam(curr + step);
+        });
+
         document.getElementById('chkPlaneWave').addEventListener('change', e => {
           WaveSolver.planeWaveEnabled = e.target.checked;
         });
 
-        // Palette selector
         document.getElementById('selectPalette').addEventListener('change', e => {
           TankRenderer.palette = e.target.value;
           this.updatePaletteLegend();
         });
 
-        // Boundary toggles
         document.getElementById('btnBoundAbsorb').addEventListener('click', () => {
           WaveSolver.boundaryMode = 'absorbing';
           this.updateBoundaryButtons();
@@ -1688,7 +1772,6 @@
           this.updateBoundaryButtons();
         });
 
-        // Add source button
         document.getElementById('btnAddSource').addEventListener('click', () => {
           const rx = 90 + Math.random() * (NX - 180);
           const ry = 50 + Math.random() * (NY - 100);
@@ -1701,7 +1784,6 @@
           }
         });
 
-        // Theory modal
         const modal = document.getElementById('theoryModal');
         document.getElementById('btnTheoryModal').addEventListener('click', () => modal.classList.remove('hidden'));
         document.getElementById('closeTheoryModal').addEventListener('click', () => modal.classList.add('hidden'));
@@ -1711,13 +1793,7 @@
       }
     };
 
-    /**
-     * ============================================================================
-     * 5. MAIN ANIMATION LOOP & INITIALIZATION
-     * ============================================================================
-     */
     function animate(now) {
-      // FPS counter update every 500ms
       LabApp.frameCount++;
       if (now - LabApp.lastFpsTime >= 500) {
         LabApp.currentFps = Math.round((LabApp.frameCount * 1000) / (now - LabApp.lastFpsTime));
@@ -1727,7 +1803,6 @@
       }
 
       if (LabApp.isPlaying) {
-        // Execute 2 CFL-stable FDTD substeps per frame for crisp wave propagation
         WaveSolver.stepSubframe(0.006);
         WaveSolver.stepSubframe(0.006);
         WaveSolver.sampleProbe();
